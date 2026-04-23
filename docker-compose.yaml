@@ -7,7 +7,7 @@ services:
     networks:
       - ted-network
     environment:
-      - SPRING_CACHE_TYPE=memcached 
+      - SPRING_CACHE_TYPE=simple 
       - MEMCACHED_CACHE_SERVERS=ted-memcached:11211
       - MEMCACHED_CACHE_MODE=static
       - MEMCACHED_CACHE_EXPIRATIONS=3600
