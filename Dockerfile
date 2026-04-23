@@ -16,6 +16,6 @@ FROM eclipse-temurin:8-jre
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/target/app.jar app.jar
-COPY app/application.properties application.properties
+COPY app/application-docker.properties application.properties
 EXPOSE 9191
 ENTRYPOINT ["java", "-jar", "app.jar", "--spring.config.location=./application.properties"]
