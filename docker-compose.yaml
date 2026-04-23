@@ -8,10 +8,11 @@ services:
     networks:
       - ted-network
     environment:
-      - SPRING_CACHE_TYPE=memcached
       - MEMCACHED_CACHE_SERVERS=memcached:11211
       - MEMCACHED_CACHE_MODE=static
       - MEMCACHED_CACHE_EXPIRATIONS=3600
+      - MEMCACHED_CACHE_PREFIX=memcached:spring-boot
+      - MEMCACHED_CACHE_PROTOCOL=text
       - LOGGING_LEVEL_IO_SIXHOURS=DEBUG
       - LOGGING_LEVEL_NET_SPY_MEMCACHED=DEBUG
     healthcheck:
