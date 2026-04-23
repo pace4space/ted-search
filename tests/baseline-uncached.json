@@ -1,0 +1,33 @@
+{
+  "url": "http://localhost:80",
+  "endpoint": "/api/summary",
+  "talk_url": "https://www.ted.com/talks/kevin_kelly_on_how_technology_evolves",
+  "iterations": 20,
+  "first_request_s": 3.0741,
+  "avg_all_s": 0.8846,
+  "avg_after_first_s": 0.7694,
+  "min_s": 0.6772,
+  "max_s": 3.0741,
+  "all_times_s": [
+    3.0741,
+    0.7612,
+    0.8058,
+    0.6772,
+    0.6913,
+    0.8043,
+    0.7944,
+    0.8093,
+    0.7521,
+    0.8152,
+    0.7406,
+    0.7996,
+    0.7285,
+    0.7335,
+    0.798,
+    0.7979,
+    0.7406,
+    0.7477,
+    0.8738,
+    0.7478
+  ]
+}

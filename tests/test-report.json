@@ -1,0 +1,66 @@
+{
+  "timestamp": "2026-04-23T23:49:47.174909",
+  "target_url": "http://localhost:80",
+  "summary": {
+    "passed": 11,
+    "failed": 0,
+    "total": 11
+  },
+  "tests": [
+    {
+      "name": "App responds",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "Health status is UP",
+      "status": "PASS",
+      "detail": "status=UP"
+    },
+    {
+      "name": "Search returns valid JSON",
+      "status": "PASS",
+      "detail": "Type: list"
+    },
+    {
+      "name": "Response has expected fields",
+      "status": "PASS",
+      "detail": "title=True, author=True, link=True"
+    },
+    {
+      "name": "Fields are non-empty strings",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Multiple results returned",
+      "status": "PASS",
+      "detail": "Count: 8"
+    },
+    {
+      "name": "Empty query handled",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "Special characters handled",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "Single request response time",
+      "status": "PASS",
+      "detail": "0.004s"
+    },
+    {
+      "name": "Repeated query avg response time",
+      "status": "PASS",
+      "detail": "0.003s over 5 requests"
+    },
+    {
+      "name": "Concurrent requests (10)",
+      "status": "PASS",
+      "detail": "Avg: 0.005s, All 200: True"
+    }
+  ]
+}
