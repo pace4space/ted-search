@@ -1,5 +1,5 @@
 #!/bin/bash
-JAR_PATH="target/embedash-1.1-SNAPSHOT.jar"
+JAR_PATH="app/target/embedash-1.1-SNAPSHOT.jar"
  
 if [ ! -f "$JAR_PATH" ]; then
   echo "FAIL: JAR not found at $JAR_PATH"
