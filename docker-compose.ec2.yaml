@@ -1,0 +1,52 @@
+# ECR-based compose file for EC2 deployment.
+# Used by: scripts/push-ecr.sh (reference), terraform user_data (embedded copy).
+# Unlike docker-compose.yaml (local builds), this pulls pre-built images from ECR.
+#
+# Usage (standalone, outside Terraform):
+#   export ECR_REPO=277207922209.dkr.ecr.ap-south-1.amazonaws.com/ted-search-project
+#   docker compose -f docker-compose.ec2.yaml up -d
+
+services:
+  app:
+    image: ${ECR_REPO}:app
+    container_name: ted-app
+    networks:
+      - ted-network
+    environment:
+      - MEMCACHED_CACHE_SERVERS=memcached:11211
+      - MEMCACHED_CACHE_MODE=static
+      - MEMCACHED_CACHE_EXPIRATIONS=3600
+      - MEMCACHED_CACHE_PREFIX=memcached:spring-boot
+      - MEMCACHED_CACHE_PROTOCOL=text
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9191/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  memcached:
+    image: memcached:alpine
+    container_name: ted-memcached
+    networks:
+      - ted-network
+    command: ["-m", "64"]
+    restart: always
+
+  nginx:
+    image: ${ECR_REPO}:proxy
+    container_name: ted-proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - ted-network
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: always
+
+networks:
+  ted-network:
+    driver: bridge
