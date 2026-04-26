@@ -1,0 +1,51 @@
+services:
+  app:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+      target: ted-app
+    container_name: ted-app
+    networks:
+      - ted-network
+    environment:
+      - MEMCACHED_CACHE_SERVERS=memcached:11211
+      - MEMCACHED_CACHE_MODE=static
+      - MEMCACHED_CACHE_EXPIRATIONS=3600
+      - MEMCACHED_CACHE_PREFIX=memcached:spring-boot
+      - MEMCACHED_CACHE_PROTOCOL=text
+      - LOGGING_LEVEL_IO_SIXHOURS=DEBUG
+      - LOGGING_LEVEL_NET_SPY_MEMCACHED=DEBUG
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9191/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  memcached:
+    image: memcached:alpine
+    container_name: ted-memcached
+    networks:
+      - ted-network
+    command: ["-m", "64"] # Limit to 64MB RAM
+
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ted-proxy # Docker stops building after Stage 2!
+    container_name: ted-proxy
+    image: ted-proxy-local:latest # This tags the extractor stage as an image
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - ted-network
+    depends_on:
+      app:
+        condition: service_healthy
+
+networks:
+  ted-network:
+    driver: bridge
