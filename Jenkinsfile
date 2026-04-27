@@ -77,7 +77,12 @@ pipeline {
                         sleep 10
                     done
                 '''
-                sh 'bash tests/run-tests.sh'
+                docker.image('python:3-slim').inside("--network ${env.COMPOSE_PROJECT}_ted-network") {
+                    sh '''
+                        pip install requests -q
+                        TARGET_URL=http://ted-proxy:80 bash tests/run-tests.sh
+                    '''
+                }
             }
             post {
                 always {
@@ -143,7 +148,7 @@ pipeline {
             slackSend(
                 color: "good",
                 message: "✅ Build #${BUILD_NUMBER} succeeded - ${JOB_NAME} (${env.BRANCH_NAME}) (<${BUILD_URL}|Open>)",
-                channel: "#jenkins-guy"
+                channel: "#jenkins-guy, #jenkins-itai"
             )
         }
         failure {
@@ -155,7 +160,7 @@ pipeline {
                     |Duration: ${currentBuild.durationString}
                     |Triggered by: ${currentBuild.getBuildCauses()[0].shortDescription}
                     |(<${BUILD_URL}|View Build>)""".stripMargin(),
-                channel: "#jenkins-guy"
+                channel: "#jenkins-guy, #jenkins-itai"
             )
         }
     }
