@@ -9,12 +9,11 @@ resource "aws_instance" "app" {
   associate_public_ip_address = true
 
   user_data = templatefile("${path.module}/user_data.sh.tpl", {
-    region          = var.region
-    ecr_repo_url    = var.ecr_repo_url
-    ecr_account_id  = var.ecr_account_id
-    log_group_app   = aws_cloudwatch_log_group.app.name
-    log_group_nginx = aws_cloudwatch_log_group.nginx.name
-    log_group_mc    = aws_cloudwatch_log_group.memcached.name
+    region         = var.region
+    ecr_repo_url   = var.ecr_repo_url
+    ecr_account_id = var.ecr_account_id
+    git_repo_url   = var.git_repo_url
+    git_branch     = var.git_branch
   })
 
   tags = {
