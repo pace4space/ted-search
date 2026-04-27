@@ -6,6 +6,7 @@ claude.md
 *.tfstate
 *.tfstate.backup
 secrets.tfvars
+/terraform/secrets.tfvars
 ### STS ###
 .apt_generated
 .classpath
