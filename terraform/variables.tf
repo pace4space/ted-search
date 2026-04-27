@@ -71,15 +71,3 @@ variable "git_branch" {
   type        = string
   default     = "main"
 }
-
-variable "git_deploy_token" {
-  description = "GitLab deploy token"
-  type        = string
-  sensitive   = true
-}
-
-variable "git_deploy_value" {
-  description = "GitLab deploy value"
-  type        = string
-  sensitive   = true
-}
