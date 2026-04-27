@@ -53,3 +53,9 @@ variable "ecr_account_id" {
   description = "AWS account ID that owns the ECR repository"
   type        = string
 }
+
+variable "ami_id" {
+  description = "AMI ID for the EC2 instance (AL2023)"
+  type        = string
+  default     = "ami-0e12ffc2dd465f6e4"
+}
