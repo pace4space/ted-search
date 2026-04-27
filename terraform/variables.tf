@@ -59,3 +59,27 @@ variable "ami_id" {
   type        = string
   default     = "ami-0e12ffc2dd465f6e4"
 }
+
+variable "git_repo_url" {
+  description = "HTTPS URL of the GitLab repo to clone on the EC2 instance"
+  type        = string
+  default     = "https://gitlab.com/junkins1/ted-search.git"
+}
+
+variable "git_branch" {
+  description = "Git branch to clone"
+  type        = string
+  default     = "main"
+}
+
+variable "git_deploy_token" {
+  description = "GitLab deploy token"
+  type        = string
+  sensitive   = true
+}
+
+variable "git_deploy_value" {
+  description = "GitLab deploy value"
+  type        = string
+  sensitive   = true
+}

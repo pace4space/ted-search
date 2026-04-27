@@ -10,3 +10,5 @@ allowed_ssh_cidrs = [
   "77.125.0.91/32",
   "46.120.109.16/32",
 ]
+
+git_repo_url   = "https://${git_deploy_token}:${git_deploy_value}@gitlab.com/junkins1/ted-search.git"
