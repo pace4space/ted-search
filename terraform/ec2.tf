@@ -12,7 +12,7 @@ resource "aws_instance" "app" {
     region         = var.region
     ecr_repo_url   = var.ecr_repo_url
     ecr_account_id = var.ecr_account_id
-    git_repo_url   = var.git_repo_url
+    git_repo_url   = local.git_repo_url_with_creds
     git_branch     = var.git_branch
   })
 

@@ -1,7 +1,11 @@
 /target/
 !.mvn/wrapper/maven-wrapper.jar
 .vscode/
+<<<<<<< HEAD
 claude.md
+=======
+.terraform/
+>>>>>>> 7608603 (changed yaml names)
 ### STS ###
 .apt_generated
 .classpath
