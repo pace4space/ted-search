@@ -2,12 +2,16 @@
 !.mvn/wrapper/maven-wrapper.jar
 .vscode/
 <<<<<<< HEAD
+<<<<<<< HEAD
 claude.md
 =======
 .terraform/
 <<<<<<< HEAD
 >>>>>>> 7608603 (changed yaml names)
 =======
+=======
+claude.md.terraform/
+>>>>>>> 2175fb8 (add stage 5 jenkinsfile)
 *.tfstate
 *.tfstate.backup
 secrets.tfvars
