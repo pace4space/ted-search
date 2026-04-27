@@ -18,8 +18,9 @@ pipeline {
         ECR_REGISTRY    = credentials('ecr-registry-url')
         IMAGE_NAME      = 'ted-search-project'
         AWS_REGION      = 'ap-south-1'
-        COMPOSE_PROJECT = "ted-ci-${BUILD_NUMBER}"
-        FAILED_STAGE    = ''
+        COMPOSE_PROJECT  = "ted-ci-${BUILD_NUMBER}"
+        CONTAINER_SUFFIX = "${BUILD_NUMBER}"
+        FAILED_STAGE     = ''
         JAVA_HOME       = '/opt/java/jdk8'
         TF_VAR_git_deploy_token = credentials('git_deploy_token')
         TF_VAR_git_deploy_value = credentials('git_deploy_value')
@@ -71,9 +72,10 @@ pipeline {
                 sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
                 sh '''
                     echo "Waiting for stack to become healthy..."
+                    CONTAINER_NAME="ted-app-${CONTAINER_SUFFIX}"
                     MAX=12
                     for i in $(seq 1 $MAX); do
-                        STATUS=$(docker inspect --format="{{.State.Health.Status}}" ted-app 2>/dev/null || echo "not_found")
+                        STATUS=$(docker inspect --format="{{.State.Health.Status}}" $CONTAINER_NAME 2>/dev/null || echo "not_found")
                         if [ "$STATUS" = "healthy" ]; then
                             echo "Stack healthy after ${i} attempts"
                             break
@@ -90,7 +92,7 @@ pipeline {
                     docker.image('python:3-slim').inside("--network ${env.COMPOSE_PROJECT}_ted-network -e HOME=/tmp") {
                         sh '''
                             pip install --user requests -q
-                            TARGET_URL=http://ted-proxy:80 bash tests/run-tests.sh
+                            TARGET_URL=http://nginx:80 bash tests/run-tests.sh
                         '''
                     }
                 }
@@ -121,16 +123,15 @@ pipeline {
                         appTags = ["${env.BRANCH_SLUG}-${env.BUILD_NUMBER}", env.GIT_SHA]
                     }
 
-                    appTags.each { tag ->
+                    sh "docker images ${env.ECR_REGISTRY}/${env.IMAGE_NAME} --format '{{.Repository}}:{{.Tag}}' | xargs -r docker rmi || true"
+
+                    (appTags + ["app-${env.BUILD_NUMBER}"]).each { tag ->
                         sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:${tag}"
-                        sh "docker push ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:${tag}"
                     }
 
                     sh "docker tag ${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER}"
-                    sh "docker push ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER}"
 
-                    sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:app-${env.BUILD_NUMBER}"
-                    sh "docker push ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:app-${env.BUILD_NUMBER}"
+                    sh "docker push --all-tags ${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
                 }
             }
             post {
@@ -147,9 +148,11 @@ pipeline {
             }
             steps {
                 script {
-                    def buildSuffix = "tedsearch-test-${env.BUILD_NUMBER}"
+                    def buildSuffix = "test-${env.BUILD_NUMBER}"
                     def stateKey    = "terraform/ci/ted-search-${env.BUILD_NUMBER}/terraform.tfstate"
                     env.TF_BUILD_SUFFIX = buildSuffix
+
+                    def ecrAccountId = env.ECR_REGISTRY.split('\\.')[0]
 
                     writeFile file: "terraform/ci-${env.BUILD_NUMBER}.tfvars", text: """\
                     region         = "ap-south-1"
@@ -158,7 +161,7 @@ pipeline {
                     instance_type  = "t3a.micro"
                     key_name       = "ted-search-ic"
                     ecr_repo_url   = "${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
-                    ecr_account_id = "277207922209"
+                    ecr_account_id = "${ecrAccountId}"
                     image_tag      = "${env.BUILD_NUMBER}"
                     git_branch     = "${env.BRANCH_NAME}"
                     allowed_ssh_cidrs = []
@@ -293,8 +296,11 @@ pipeline {
         always {
             script {
                 if (env.DEPLOY_TEST_ENV == 'true') {
+                    def stateKey = "terraform/ci/ted-search-${env.BUILD_NUMBER}/terraform.tfstate"
                     sh """
                         cd terraform && \
+                        terraform init -reconfigure \
+                            -backend-config="key=${stateKey}" && \
                         terraform destroy -auto-approve \
                             -var-file="ci-${env.BUILD_NUMBER}.tfvars" || true
                     """

@@ -9,7 +9,7 @@
 services:
   app:
     image: ${ECR_REPO}:app
-    container_name: ted-app
+    container_name: ted-app-${CONTAINER_SUFFIX:-default}
     networks:
       - ted-network
     environment:
@@ -27,7 +27,7 @@ services:
 
   memcached:
     image: memcached:alpine
-    container_name: ted-memcached
+    container_name: ted-memcached-${CONTAINER_SUFFIX:-default}
     networks:
       - ted-network
     command: ["-m", "64"]
@@ -35,7 +35,7 @@ services:
 
   nginx:
     image: ${ECR_REPO}:proxy
-    container_name: ted-proxy
+    container_name: ted-proxy-${CONTAINER_SUFFIX:-default}
     ports:
       - "80:80"
     networks:
