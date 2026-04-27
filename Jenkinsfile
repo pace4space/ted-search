@@ -39,7 +39,7 @@ pipeline {
 
         stage('Build + Unit Tests') {
             steps {
-                sh 'cd app && ./mvnw verify'
+                sh 'cd app && ./mvnw verify -Dmaven.repo.local=/var/jenkins_home/.m2/repository'
             }
             post {
                 failure { script { env.FAILED_STAGE = 'Build + Unit Tests' } }
@@ -48,7 +48,8 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                sh "docker build --target ted-app -t ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ."
+                sh "docker build --target ted-app   -t ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ."
+                sh "docker build --target ted-proxy -t ${env.IMAGE_NAME}:proxy ."
             }
             post {
                 failure { script { env.FAILED_STAGE = 'Build Docker Image' } }
@@ -57,7 +58,8 @@ pipeline {
 
         stage('Integration Test') {
             steps {
-                sh "docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
+                sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.IMAGE_NAME}:app"
+                sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
                 sh '''
                     echo "Waiting for stack to become healthy..."
                     MAX=3
@@ -79,8 +81,8 @@ pipeline {
             }
             post {
                 always {
-                    sh "docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} logs --no-color > tests/integration-test.log 2>&1 || true"
-                    sh "docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} down -v || true"
+                    sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} logs --no-color > tests/integration-test.log 2>&1 || true"
+                    sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} down -v || true"
                 }
                 failure { script { env.FAILED_STAGE = 'Integration Test' } }
             }
@@ -133,7 +135,7 @@ pipeline {
         always {
             script {
                 def project = env.COMPOSE_PROJECT ?: "ted-ci-${env.BUILD_NUMBER}"
-                sh "docker compose -f docker-compose.yaml -p ${project} down -v || true"
+                sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${project} down -v || true"
             }
             cleanWs()
         }
