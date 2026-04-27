@@ -1,5 +1,5 @@
 region         = "ap-south-1"
-name_suffix    = "itai"
+name_suffix    = "test"
 environment    = "dev"
 instance_type  = "t3a.micro"
 key_name       = "Keeper-Console_training"
