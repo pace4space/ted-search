@@ -4,6 +4,7 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 claude.md
 =======
 .terraform/
@@ -17,6 +18,10 @@ claude.md.terraform/
 claude.md.
 terraform/
 >>>>>>> 0f0c409 (update gitignore)
+=======
+claude.md
+.terraform/
+>>>>>>> 62f40a9 (update gitignore)
 *.tfstate
 *.tfstate.backup
 secrets.tfvars
