@@ -1,10 +1,10 @@
 resource "aws_instance" "app" {
   ami                    = var.ami_id
   instance_type          = var.instance_type
-  subnet_id              = aws_subnet.public.id
+  subnet_id              = var.subnet_id
   key_name               = var.key_name
-  iam_instance_profile   = aws_iam_instance_profile.ec2.name
-  vpc_security_group_ids = [aws_security_group.web.id, aws_security_group.ssh.id]
+  iam_instance_profile   = var.iam_instance_profile
+  vpc_security_group_ids = var.security_group_ids
 
   associate_public_ip_address = true
 
@@ -12,13 +12,11 @@ resource "aws_instance" "app" {
     region         = var.region
     ecr_repo_url   = var.ecr_repo_url
     ecr_account_id = var.ecr_account_id
-    git_repo_url   = local.git_repo_url_with_creds
+    git_repo_url   = var.git_repo_url
     git_branch     = var.git_branch
   })
 
   tags = {
     Name = "ted-search-${var.name_suffix}"
   }
-
-  depends_on = [aws_internet_gateway.main]
 }

@@ -1,7 +1,7 @@
 resource "aws_security_group" "web" {
   name        = "ted-search-web-${var.name_suffix}"
   description = "Allow HTTP traffic from anywhere"
-  vpc_id      = aws_vpc.main.id
+  vpc_id      = var.vpc_id
 
   tags = {
     Name = "ted-search-web-sg-${var.name_suffix}"
@@ -25,7 +25,7 @@ resource "aws_vpc_security_group_egress_rule" "web_all" {
 resource "aws_security_group" "ssh" {
   name        = "ted-search-ssh-${var.name_suffix}"
   description = "Allow SSH from specific IPs"
-  vpc_id      = aws_vpc.main.id
+  vpc_id      = var.vpc_id
 
   tags = {
     Name = "ted-search-ssh-sg-${var.name_suffix}"
