@@ -148,7 +148,6 @@ pipeline {
         }
         success {
             slackSend(color: "good", message: "✅ Build #${BUILD_NUMBER} succeeded - ${JOB_NAME} (${env.BRANCH_NAME}) (<${BUILD_URL}|Open>)", channel: "#jenkins-guy")
-            slackSend(color: "good", message: "✅ Build #${BUILD_NUMBER} succeeded - ${JOB_NAME} (${env.BRANCH_NAME}) (<${BUILD_URL}|Open>)", channel: "#jenkins-itai")
         }
         failure {
             slackSend(
@@ -160,16 +159,6 @@ pipeline {
                     |Triggered by: ${currentBuild.getBuildCauses()[0].shortDescription}
                     |(<${BUILD_URL}|View Build>)""".stripMargin(),
                 channel: "#jenkins-guy"
-            )
-            slackSend(
-                color: "danger",
-                message: """❌ *${JOB_NAME}* - Build #${BUILD_NUMBER} failed
-                    |Stage: ${env.FAILED_STAGE ?: 'Unknown'}
-                    |Branch: ${env.BRANCH_NAME ?: 'Unknown'}
-                    |Duration: ${currentBuild.durationString}
-                    |Triggered by: ${currentBuild.getBuildCauses()[0].shortDescription}
-                    |(<${BUILD_URL}|View Build>)""".stripMargin(),
-                channel: "#jenkins-itai"
             )
         }
     }
