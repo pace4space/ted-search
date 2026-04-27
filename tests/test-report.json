@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-04-23T23:49:47.174909",
+  "timestamp": "2026-04-26T17:47:19.056675",
   "target_url": "http://localhost:80",
   "summary": {
     "passed": 11,
@@ -50,17 +50,17 @@
     {
       "name": "Single request response time",
       "status": "PASS",
-      "detail": "0.004s"
+      "detail": "0.007s"
     },
     {
       "name": "Repeated query avg response time",
       "status": "PASS",
-      "detail": "0.003s over 5 requests"
+      "detail": "0.038s over 5 requests"
     },
     {
       "name": "Concurrent requests (10)",
       "status": "PASS",
-      "detail": "Avg: 0.005s, All 200: True"
+      "detail": "Avg: 0.595s, All 200: True"
     }
   ]
 }
