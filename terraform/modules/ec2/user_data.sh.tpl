@@ -26,5 +26,12 @@ aws ecr get-login-password --region ${region} \
 
 # ── Pull images and start the stack ─────────────────────────────
 export ECR_REPO=${ecr_repo_url}
+%{ if image_tag != "" }
+docker pull $ECR_REPO:app-${image_tag}
+docker tag  $ECR_REPO:app-${image_tag} $ECR_REPO:app
+docker pull $ECR_REPO:proxy-${image_tag}
+docker tag  $ECR_REPO:proxy-${image_tag} $ECR_REPO:proxy
+%{ else }
 docker compose -f docker-compose.yaml pull
+%{ endif }
 docker compose -f docker-compose.yaml up -d
