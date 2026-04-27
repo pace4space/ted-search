@@ -78,9 +78,9 @@ pipeline {
                     done
                 '''
                 script {
-                    docker.image('python:3-slim').inside("--network ${env.COMPOSE_PROJECT}_ted-network") {
+                    docker.image('python:3-slim').inside("--network ${env.COMPOSE_PROJECT}_ted-network -e HOME=/tmp") {
                         sh '''
-                            pip install requests -q
+                            pip install --user requests -q
                             TARGET_URL=http://ted-proxy:80 bash tests/run-tests.sh
                         '''
                     }
@@ -147,11 +147,8 @@ pipeline {
             cleanWs()
         }
         success {
-            slackSend(
-                color: "good",
-                message: "✅ Build #${BUILD_NUMBER} succeeded - ${JOB_NAME} (${env.BRANCH_NAME}) (<${BUILD_URL}|Open>)",
-                channel: "#jenkins-guy, #jenkins-itai"
-            )
+            slackSend(color: "good", message: "✅ Build #${BUILD_NUMBER} succeeded - ${JOB_NAME} (${env.BRANCH_NAME}) (<${BUILD_URL}|Open>)", channel: "#jenkins-guy")
+            slackSend(color: "good", message: "✅ Build #${BUILD_NUMBER} succeeded - ${JOB_NAME} (${env.BRANCH_NAME}) (<${BUILD_URL}|Open>)", channel: "#jenkins-itai")
         }
         failure {
             slackSend(
@@ -162,7 +159,17 @@ pipeline {
                     |Duration: ${currentBuild.durationString}
                     |Triggered by: ${currentBuild.getBuildCauses()[0].shortDescription}
                     |(<${BUILD_URL}|View Build>)""".stripMargin(),
-                channel: "#jenkins-guy, #jenkins-itai"
+                channel: "#jenkins-guy"
+            )
+            slackSend(
+                color: "danger",
+                message: """❌ *${JOB_NAME}* - Build #${BUILD_NUMBER} failed
+                    |Stage: ${env.FAILED_STAGE ?: 'Unknown'}
+                    |Branch: ${env.BRANCH_NAME ?: 'Unknown'}
+                    |Duration: ${currentBuild.durationString}
+                    |Triggered by: ${currentBuild.getBuildCauses()[0].shortDescription}
+                    |(<${BUILD_URL}|View Build>)""".stripMargin(),
+                channel: "#jenkins-itai"
             )
         }
     }
