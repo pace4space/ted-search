@@ -152,17 +152,17 @@ pipeline {
                     env.TF_BUILD_SUFFIX = buildSuffix
 
                     writeFile file: "terraform/ci-${env.BUILD_NUMBER}.tfvars", text: """\
-region         = "ap-south-1"
-name_suffix    = "${buildSuffix}"
-environment    = "test"
-instance_type  = "t3a.micro"
-key_name       = "ted-search-ic"
-ecr_repo_url   = "${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
-ecr_account_id = "277207922209"
-image_tag      = "${env.BUILD_NUMBER}"
-git_branch     = "${env.BRANCH_NAME}"
-allowed_ssh_cidrs = []
-"""
+                    region         = "ap-south-1"
+                    name_suffix    = "${buildSuffix}"
+                    environment    = "test"
+                    instance_type  = "t3a.micro"
+                    key_name       = "ted-search-ic"
+                    ecr_repo_url   = "${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
+                    ecr_account_id = "277207922209"
+                    image_tag      = "${env.BUILD_NUMBER}"
+                    git_branch     = "${env.BRANCH_NAME}"
+                    allowed_ssh_cidrs = []
+                    """
 
                     sh """
                         cd terraform && \
