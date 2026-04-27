@@ -26,5 +26,5 @@ aws ecr get-login-password --region ${region} \
 
 # ── Pull images and start the stack ─────────────────────────────
 export ECR_REPO=${ecr_repo_url}
-docker compose -f docker-compose.ec2.yaml pull
-docker compose -f docker-compose.ec2.yaml up -d
+docker compose -f docker-compose.yaml pull
+docker compose -f docker-compose.yaml up -d

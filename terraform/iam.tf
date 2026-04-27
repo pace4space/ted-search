@@ -32,7 +32,8 @@ resource "aws_iam_role_policy" "ecr_pull" {
         Action = [
           "ecr:BatchGetImage",
           "ecr:GetDownloadUrlForLayer",
-          "ecr:BatchCheckLayerAvailability"
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:ListImages"
         ]
         Resource = "arn:aws:ecr:${var.region}:${var.ecr_account_id}:repository/*"
       }
