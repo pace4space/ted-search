@@ -5,7 +5,13 @@
 claude.md
 =======
 .terraform/
+<<<<<<< HEAD
 >>>>>>> 7608603 (changed yaml names)
+=======
+*.tfstate
+*.tfstate.backup
+secrets.tfvars
+>>>>>>> afdc92d (README, no secrets, needs to make manually)
 ### STS ###
 .apt_generated
 .classpath
