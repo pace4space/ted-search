@@ -62,18 +62,18 @@ pipeline {
                 sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
                 sh '''
                     echo "Waiting for stack to become healthy..."
-                    MAX=3
+                    MAX=12
                     for i in $(seq 1 $MAX); do
-                        STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/actuator/health 2>/dev/null || echo '000')
-                        if [ "$STATUS" = "200" ]; then
+                        STATUS=$(docker inspect --format="{{.State.Health.Status}}" ted-app 2>/dev/null || echo "not_found")
+                        if [ "$STATUS" = "healthy" ]; then
                             echo "Stack healthy after ${i} attempts"
                             break
                         fi
                         if [ $i -eq $MAX ]; then
-                            echo "ERROR: Stack not healthy after $(( MAX * 10 ))s"
+                            echo "ERROR: Stack not healthy after $(( MAX * 10 ))s - last status: $STATUS"
                             exit 1
                         fi
-                        echo "Attempt ${i}/${MAX} - HTTP $STATUS - retrying in 10s..."
+                        echo "Attempt ${i}/${MAX} - status: $STATUS - retrying in 10s..."
                         sleep 10
                     done
                 '''
