@@ -77,11 +77,13 @@ pipeline {
                         sleep 10
                     done
                 '''
-                docker.image('python:3-slim').inside("--network ${env.COMPOSE_PROJECT}_ted-network") {
-                    sh '''
-                        pip install requests -q
-                        TARGET_URL=http://ted-proxy:80 bash tests/run-tests.sh
-                    '''
+                script {
+                    docker.image('python:3-slim').inside("--network ${env.COMPOSE_PROJECT}_ted-network") {
+                        sh '''
+                            pip install requests -q
+                            TARGET_URL=http://ted-proxy:80 bash tests/run-tests.sh
+                        '''
+                    }
                 }
             }
             post {
