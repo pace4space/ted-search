@@ -3,6 +3,7 @@
 .vscode/
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 claude.md
 =======
 .terraform/
@@ -12,6 +13,10 @@ claude.md
 =======
 claude.md.terraform/
 >>>>>>> 2175fb8 (add stage 5 jenkinsfile)
+=======
+claude.md.
+terraform/
+>>>>>>> 0f0c409 (update gitignore)
 *.tfstate
 *.tfstate.backup
 secrets.tfvars
