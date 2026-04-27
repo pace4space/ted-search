@@ -1,7 +1,7 @@
 /target/
 !.mvn/wrapper/maven-wrapper.jar
 .vscode/
-
+claude.md
 ### STS ###
 .apt_generated
 .classpath
