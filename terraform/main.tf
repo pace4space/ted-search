@@ -50,6 +50,7 @@ module "ec2" {
   ecr_account_id       = var.ecr_account_id
   git_repo_url         = local.git_repo_url_with_creds
   git_branch           = var.git_branch
+  image_tag            = var.image_tag
 }
 
 module "cloudwatch" {

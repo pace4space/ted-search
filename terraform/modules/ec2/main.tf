@@ -14,6 +14,7 @@ resource "aws_instance" "app" {
     ecr_account_id = var.ecr_account_id
     git_repo_url   = var.git_repo_url
     git_branch     = var.git_branch
+    image_tag      = var.image_tag
   })
 
   tags = {

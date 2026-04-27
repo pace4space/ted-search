@@ -83,3 +83,9 @@ variable "git_branch" {
   type        = string
   default     = "main"
 }
+
+variable "image_tag" {
+  description = "Build-specific image tag for ECR pulls (e.g. 42). Empty means use generic :app/:proxy tags"
+  type        = string
+  default     = ""
+}

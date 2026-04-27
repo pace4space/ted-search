@@ -58,3 +58,9 @@ variable "git_branch" {
   description = "Git branch to clone"
   type        = string
 }
+
+variable "image_tag" {
+  description = "Build-specific image tag for ECR pulls (e.g. 42). When set, pulls app-<tag> and proxy-<tag> instead of generic :app/:proxy"
+  type        = string
+  default     = ""
+}

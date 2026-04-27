@@ -3,7 +3,7 @@ pipeline {
 
     options {
         skipDefaultCheckout(true)
-        timeout(time: 15, unit: 'MINUTES')
+        timeout(time: 60, unit: 'MINUTES')
     }
 
     triggers {
@@ -21,6 +21,8 @@ pipeline {
         COMPOSE_PROJECT = "ted-ci-${BUILD_NUMBER}"
         FAILED_STAGE    = ''
         JAVA_HOME       = '/opt/java/jdk8'
+        TF_VAR_git_deploy_token = credentials('git_deploy_token')
+        TF_VAR_git_deploy_value = credentials('git_deploy_value')
     }
 
     stages {
@@ -28,8 +30,14 @@ pipeline {
             steps {
                 checkout scm
                 script {
-                    env.GIT_SHA     = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
-                    env.BRANCH_SLUG = env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9]', '-').toLowerCase()
+                    env.GIT_SHA        = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
+                    env.BRANCH_SLUG    = env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9]', '-').toLowerCase()
+                    env.GIT_COMMIT_MSG = sh(returnStdout: true, script: 'git log -1 --format=%B').trim()
+
+                    env.DEPLOY_TEST_ENV = (env.BRANCH_NAME == 'main' || env.GIT_COMMIT_MSG.contains('#test')) ? 'true' : 'false'
+
+                    env.FEATURE_NAME = env.BRANCH_NAME.startsWith('feature/') ?
+                        env.BRANCH_NAME.replaceFirst('feature/', '').replaceAll('[^a-zA-Z0-9]', '-').toLowerCase() : ''
                 }
             }
             post {
@@ -49,7 +57,7 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh "docker build --target ted-app   -t ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ."
-                sh "docker build --target ted-proxy -t ${env.IMAGE_NAME}:proxy ."
+                sh "docker build --target ted-proxy -t ${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ."
             }
             post {
                 failure { script { env.FAILED_STAGE = 'Build Docker Image' } }
@@ -59,6 +67,7 @@ pipeline {
         stage('Integration Test') {
             steps {
                 sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.IMAGE_NAME}:app"
+                sh "docker tag ${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ${env.IMAGE_NAME}:proxy"
                 sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
                 sh '''
                     echo "Waiting for stack to become healthy..."
@@ -99,25 +108,167 @@ pipeline {
             steps {
                 script {
                     sh """
-                        aws ecr get-login-password --region ${env.AWS_REGION} | \\
+                        aws ecr get-login-password --region ${env.AWS_REGION} | \
                             docker login --username AWS --password-stdin ${env.ECR_REGISTRY}
                     """
 
-                    def tags
+                    def appTags
                     if (env.BRANCH_NAME == 'main') {
-                        tags = ['latest', "main-${env.BUILD_NUMBER}", env.GIT_SHA]
+                        appTags = ['latest', 'main-latest', "main-${env.BUILD_NUMBER}", env.GIT_SHA]
+                    } else if (env.FEATURE_NAME) {
+                        appTags = ["feature-${env.FEATURE_NAME}", "${env.BRANCH_SLUG}-${env.BUILD_NUMBER}", env.GIT_SHA]
                     } else {
-                        tags = ["${env.BRANCH_SLUG}-${env.BUILD_NUMBER}", env.GIT_SHA]
+                        appTags = ["${env.BRANCH_SLUG}-${env.BUILD_NUMBER}", env.GIT_SHA]
                     }
 
-                    tags.each { tag ->
+                    appTags.each { tag ->
                         sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:${tag}"
                         sh "docker push ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:${tag}"
                     }
+
+                    sh "docker tag ${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER}"
+                    sh "docker push ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER}"
+
+                    sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:app-${env.BUILD_NUMBER}"
+                    sh "docker push ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:app-${env.BUILD_NUMBER}"
                 }
             }
             post {
                 failure { script { env.FAILED_STAGE = 'Push to ECR' } }
+            }
+        }
+
+        stage('Provision Test Environment') {
+            when {
+                expression { env.DEPLOY_TEST_ENV == 'true' }
+            }
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                script {
+                    def buildSuffix = "tedsearch-test-${env.BUILD_NUMBER}"
+                    def stateKey    = "terraform/ci/ted-search-${env.BUILD_NUMBER}/terraform.tfstate"
+                    env.TF_BUILD_SUFFIX = buildSuffix
+
+                    writeFile file: "terraform/ci-${env.BUILD_NUMBER}.tfvars", text: """\
+region         = "ap-south-1"
+name_suffix    = "${buildSuffix}"
+environment    = "test"
+instance_type  = "t3a.micro"
+key_name       = "ted-search-ic"
+ecr_repo_url   = "${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
+ecr_account_id = "277207922209"
+image_tag      = "${env.BUILD_NUMBER}"
+git_branch     = "${env.BRANCH_NAME}"
+allowed_ssh_cidrs = []
+"""
+
+                    sh """
+                        cd terraform && \
+                        terraform init -reconfigure \
+                            -backend-config="key=${stateKey}"
+                    """
+
+                    sh """
+                        cd terraform && \
+                        terraform apply -auto-approve \
+                            -var-file="ci-${env.BUILD_NUMBER}.tfvars"
+                    """
+
+                    env.TEST_INSTANCE_IP = sh(
+                        returnStdout: true,
+                        script: "cd terraform && terraform output -raw instance_public_ip"
+                    ).trim()
+
+                    env.TEST_INSTANCE_ID = sh(
+                        returnStdout: true,
+                        script: "cd terraform && terraform output -raw instance_id"
+                    ).trim()
+
+                    echo "Test environment provisioned: IP=${env.TEST_INSTANCE_IP} ID=${env.TEST_INSTANCE_ID}"
+                }
+            }
+            post {
+                failure { script { env.FAILED_STAGE = 'Provision Test Environment' } }
+            }
+        }
+
+        stage('Wait for Health') {
+            when {
+                expression { env.DEPLOY_TEST_ENV == 'true' && env.TEST_INSTANCE_ID }
+            }
+            steps {
+                sh """
+                    echo "Waiting for EC2 status checks on ${env.TEST_INSTANCE_ID}..."
+                    MAX=20
+                    for i in \$(seq 1 \$MAX); do
+                        STATUS=\$(aws ec2 describe-instance-status \
+                            --instance-ids ${env.TEST_INSTANCE_ID} \
+                            --region ${env.AWS_REGION} \
+                            --query 'InstanceStatuses[0].[SystemStatus.Status,InstanceStatus.Status]' \
+                            --output text 2>/dev/null || echo "pending pending")
+
+                        echo "Attempt \$i/\$MAX - EC2 status: \$STATUS"
+
+                        if echo "\$STATUS" | grep -q "ok.*ok"; then
+                            echo "EC2 status checks passed"
+                            break
+                        fi
+
+                        if [ \$i -eq \$MAX ]; then
+                            echo "ERROR: EC2 status checks did not pass after \$(( MAX * 30 ))s"
+                            exit 1
+                        fi
+                        sleep 30
+                    done
+                """
+                sh """
+                    echo "Waiting for app health at http://${env.TEST_INSTANCE_IP}/actuator/health..."
+                    MAX=20
+                    for i in \$(seq 1 \$MAX); do
+                        HTTP_CODE=\$(curl -s -o /dev/null -w '%{http_code}' \
+                            http://${env.TEST_INSTANCE_IP}/actuator/health 2>/dev/null || echo "000")
+
+                        echo "Attempt \$i/\$MAX - HTTP status: \$HTTP_CODE"
+
+                        if [ "\$HTTP_CODE" = "200" ]; then
+                            echo "App is healthy!"
+                            curl -s http://${env.TEST_INSTANCE_IP}/actuator/health | head -c 500
+                            echo ""
+                            break
+                        fi
+
+                        if [ \$i -eq \$MAX ]; then
+                            echo "ERROR: App did not become healthy after \$(( MAX * 30 ))s"
+                            echo "Last HTTP status: \$HTTP_CODE"
+                            exit 1
+                        fi
+                        sleep 30
+                    done
+                """
+            }
+            post {
+                failure { script { env.FAILED_STAGE = 'Wait for Health' } }
+            }
+        }
+
+        stage('Remote Integration Tests') {
+            when {
+                expression { env.DEPLOY_TEST_ENV == 'true' && env.TEST_INSTANCE_IP }
+            }
+            steps {
+                script {
+                    docker.image('python:3-slim').inside("-e HOME=/tmp") {
+                        sh """
+                            pip install --user requests -q
+                            TARGET_URL=http://${env.TEST_INSTANCE_IP} bash tests/run-tests.sh
+                        """
+                    }
+                }
+            }
+            post {
+                failure { script { env.FAILED_STAGE = 'Remote Integration Tests' } }
             }
         }
 
@@ -141,6 +292,14 @@ pipeline {
     post {
         always {
             script {
+                if (env.DEPLOY_TEST_ENV == 'true') {
+                    sh """
+                        cd terraform && \
+                        terraform destroy -auto-approve \
+                            -var-file="ci-${env.BUILD_NUMBER}.tfvars" || true
+                    """
+                }
+
                 def project = env.COMPOSE_PROJECT ?: "ted-ci-${env.BUILD_NUMBER}"
                 sh "ECR_REPO=${env.IMAGE_NAME} docker compose -f docker-compose.yaml -p ${project} down -v || true"
             }
@@ -163,5 +322,3 @@ pipeline {
         }
     }
 }
-
-
