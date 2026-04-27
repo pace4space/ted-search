@@ -1,6 +1,12 @@
 /target/
 !.mvn/wrapper/maven-wrapper.jar
 .vscode/
+claude.md
+.terraform/
+*.tfstate
+*.tfstate.backup
+secrets.tfvars
+/terraform/secrets.tfvars
 
 ### STS ###
 .apt_generated
