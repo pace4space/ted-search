@@ -54,6 +54,18 @@ variable "ecr_account_id" {
   type        = string
 }
 
+variable "git_deploy_token" {
+  description = "GitLab deploy token for authentication"
+  type        = string
+  sensitive   = true
+}
+
+variable "git_deploy_value" {
+  description = "GitLab deploy token value/password"
+  type        = string
+  sensitive   = true
+}
+
 variable "ami_id" {
   description = "AMI ID for the EC2 instance (AL2023)"
   type        = string
@@ -61,9 +73,9 @@ variable "ami_id" {
 }
 
 variable "git_repo_url" {
-  description = "HTTPS URL of the GitLab repo to clone on the EC2 instance"
+  description = "HTTPS URL of the GitLab repo to clone on the EC2 instance (credentials will be injected from git_deploy_token and git_deploy_value)"
   type        = string
-  default     = "https://gitlab.com/junkins1/ted-search.git"
+  default     = ""
 }
 
 variable "git_branch" {
