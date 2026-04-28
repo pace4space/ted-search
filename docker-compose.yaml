@@ -35,7 +35,7 @@ services:
     restart: always
 
   nginx:
-    image: ${ECR_REPO}:${PROXY_TAG:-proxy}
+    image: ${PROXY_REPO}:${PROXY_TAG:-proxy}
     container_name: ted-proxy-${CONTAINER_SUFFIX:-default}
     ports:
       - "${HOST_PORT:-80}:80"

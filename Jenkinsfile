@@ -17,6 +17,7 @@ pipeline {
     environment {
         ECR_REGISTRY    = credentials('ecr-registry-url')
         IMAGE_NAME      = 'ted-search-project'
+        PROXY_IMAGE_NAME = 'ted-search-proxy'
         AWS_REGION      = 'ap-south-1'
         COMPOSE_PROJECT  = "ted-ci-${BUILD_NUMBER}"
         CONTAINER_SUFFIX = "${BUILD_NUMBER}"
@@ -59,7 +60,7 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh "docker build --target ted-app   -t ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ."
-                sh "docker build --target ted-proxy -t ${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ."
+                sh "docker build --target ted-proxy -t ${env.PROXY_IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ."
             }
             post {
                 failure { script { env.FAILED_STAGE = 'Build Docker Image' } }
@@ -68,7 +69,7 @@ pipeline {
 
         stage('Integration Test') {
             steps {
-                sh "ECR_REPO=${env.IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
+                sh "ECR_REPO=${env.IMAGE_NAME} PROXY_REPO=${env.PROXY_IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} up -d"
                 sh '''
                     echo "Waiting for stack to become healthy..."
                     CONTAINER_NAME="ted-app-${CONTAINER_SUFFIX}"
@@ -98,8 +99,8 @@ pipeline {
             }
             post {
                 always {
-                    sh "ECR_REPO=${env.IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} logs --no-color > tests/integration-test.log 2>&1 || true"
-                    sh "ECR_REPO=${env.IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} down -v || true"
+                    sh "ECR_REPO=${env.IMAGE_NAME} PROXY_REPO=${env.PROXY_IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} logs --no-color > tests/integration-test.log 2>&1 || true"
+                    sh "ECR_REPO=${env.IMAGE_NAME} PROXY_REPO=${env.PROXY_IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${env.COMPOSE_PROJECT} down -v || true"
                 }
                 failure { script { env.FAILED_STAGE = 'Integration Test' } }
             }
@@ -126,13 +127,15 @@ pipeline {
                         sh "docker tag ${env.IMAGE_NAME}:build-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:${tag}"
                     }
 
-                    sh "docker tag ${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:proxy-${env.BUILD_NUMBER}"
+                    sh "docker tag ${env.PROXY_IMAGE_NAME}:proxy-${env.BUILD_NUMBER} ${env.ECR_REGISTRY}/${env.PROXY_IMAGE_NAME}:proxy-${env.BUILD_NUMBER}"
 
                     sh "docker push --all-tags ${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
+                    sh "docker push --all-tags ${env.ECR_REGISTRY}/${env.PROXY_IMAGE_NAME}"
 
-                    (appTags + ["app-${env.BUILD_NUMBER}", "proxy-${env.BUILD_NUMBER}"]).each { tag ->
+                    (appTags + ["app-${env.BUILD_NUMBER}"]).each { tag ->
                         sh "docker rmi ${env.ECR_REGISTRY}/${env.IMAGE_NAME}:${tag} || true"
                     }
+                    sh "docker rmi ${env.ECR_REGISTRY}/${env.PROXY_IMAGE_NAME}:proxy-${env.BUILD_NUMBER} || true"
                 }
             }
             post {
@@ -161,7 +164,8 @@ pipeline {
                     environment    = "test"
                     instance_type  = "t3a.micro"
                     key_name       = "ted-search-ic"
-                    ecr_repo_url   = "${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
+                    ecr_repo_url       = "${env.ECR_REGISTRY}/${env.IMAGE_NAME}"
+                    proxy_ecr_repo_url = "${env.ECR_REGISTRY}/${env.PROXY_IMAGE_NAME}"
                     ecr_account_id = "${ecrAccountId}"
                     image_tag      = "${env.BUILD_NUMBER}"
                     git_branch     = "${env.BRANCH_NAME}"
@@ -310,7 +314,7 @@ pipeline {
                 }
 
                 def project = env.COMPOSE_PROJECT ?: "ted-ci-${env.BUILD_NUMBER}"
-                sh "ECR_REPO=${env.IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${project} down -v || true"
+                sh "ECR_REPO=${env.IMAGE_NAME} PROXY_REPO=${env.PROXY_IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${project} down -v || true"
             }
             cleanWs()
         }

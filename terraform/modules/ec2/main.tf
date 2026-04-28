@@ -10,7 +10,8 @@ resource "aws_instance" "app" {
 
   user_data = templatefile("${path.module}/user_data.sh.tpl", {
     region         = var.region
-    ecr_repo_url   = var.ecr_repo_url
+    ecr_repo_url       = var.ecr_repo_url
+    proxy_ecr_repo_url = var.proxy_ecr_repo_url
     ecr_account_id = var.ecr_account_id
     git_repo_url   = var.git_repo_url
     git_branch     = var.git_branch
