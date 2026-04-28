@@ -20,6 +20,22 @@ pipeline {
             }
         }
 
+        stage('Debug AWS') {
+            steps {
+                sh '''
+                    echo "=== whoami ==="
+                    whoami
+                    echo "=== AWS identity ==="
+                    aws sts get-caller-identity || echo "FAILED: no credentials"
+                    echo "=== Raw describe-instances ==="
+                    aws ec2 describe-instances --region ap-south-1 \
+                        --filters "Name=tag:Project,Values=ted-search" \
+                        --query 'Reservations[].Instances[].{Id:InstanceId,Name:Tags[?Key==`Name`]|[0].Value}' \
+                        --output table || echo "FAILED: describe-instances"
+                '''
+            }
+        }
+
         stage('Discover Test Environments') {
             steps {
                 script {
