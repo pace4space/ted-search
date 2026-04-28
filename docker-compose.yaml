@@ -18,6 +18,7 @@ services:
       - MEMCACHED_CACHE_EXPIRATIONS=3600
       - MEMCACHED_CACHE_PREFIX=memcached:spring-boot
       - MEMCACHED_CACHE_PROTOCOL=text
+      - INFO_BUILD_NUMBER=${BUILD_NUMBER:-}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9191/actuator/health"]
       interval: 10s
