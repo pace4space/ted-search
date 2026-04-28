@@ -65,7 +65,7 @@ if [ "$MODE" = "report" ]; then
     echo
 fi
 
-INSTANCE_COUNT=$(echo "$INSTANCES_JSON" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))" 2>/dev/null || echo "0")
+INSTANCE_COUNT=$(echo "$INSTANCES_JSON" | jq 'length' 2>/dev/null || echo "0")
 
 if [ "$INSTANCE_COUNT" -eq 0 ]; then
     if [ "$MODE" = "report" ]; then
@@ -120,17 +120,7 @@ while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
             fi
             ;;
     esac
-done < <(echo "$INSTANCES_JSON" | python3 -c "
-import sys, json
-instances = json.load(sys.stdin)
-for inst in instances:
-    name = inst.get('Name') or 'N/A'
-    iid = inst.get('InstanceId') or 'N/A'
-    launch = inst.get('LaunchTime') or ''
-    state = inst.get('State') or 'N/A'
-    ip = inst.get('PublicIp') or ''
-    print(f'{name}|{iid}|{state}|{launch}|{ip}')
-")
+done < <(echo "$INSTANCES_JSON" | jq -r '.[] | "\(.Name // "N/A")|\(.InstanceId // "N/A")|\(.State // "N/A")|\(.LaunchTime // "")|\(.PublicIp // "")"')
 
 if [ "$MODE" = "report" ]; then
     echo

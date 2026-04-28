@@ -20,15 +20,6 @@ pipeline {
             }
         }
 
-        stage('Debug AWS') {
-            steps {
-                sh '''
-                    echo "=== Script with bash -x ==="
-                    bash -x scripts/find-test-environments.sh report 2>&1 || true
-                '''
-            }
-        }
-
         stage('Discover Test Environments') {
             steps {
                 script {
