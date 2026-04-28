@@ -79,9 +79,6 @@ TFVARS
         -backend-config="key=${STATE_KEY}" \
         -input=false >/dev/null 2>&1
 
-    log "Removing CloudWatch module from state (shared log groups)"
-    terraform state rm module.cloudwatch 2>/dev/null || true
-
     log "terraform destroy"
     if terraform destroy -auto-approve \
         -var-file="../${tfvars_file}" \
