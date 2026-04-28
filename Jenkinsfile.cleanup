@@ -11,6 +11,7 @@ pipeline {
 
     parameters {
         booleanParam(name: 'DRY_RUN', defaultValue: false, description: 'Log actions without actually destroying resources')
+        string(name: 'MAX_AGE_MINUTES', defaultValue: '60', description: 'Destroy environments older than this many minutes')
     }
 
     environment {
@@ -33,7 +34,7 @@ pipeline {
                 script {
                     def orphanOutput = sh(
                         returnStdout: true,
-                        script: 'bash scripts/find-test-environments.sh orphans 60'
+                        script: "bash scripts/find-test-environments.sh orphans ${params.MAX_AGE_MINUTES}"
                     ).trim()
 
                     if (orphanOutput) {
