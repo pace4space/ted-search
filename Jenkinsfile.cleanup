@@ -123,10 +123,11 @@ Orphaned environments: ${builds.length}
                         stateFile = stateFile.trim()
                         if (!stateFile) return
 
-                        def match = (stateFile =~ /ted-search-(\d+)/)
-                        if (!match) return
+                        def matcher = (stateFile =~ /ted-search-(\d+)/)
+                        if (!matcher.find()) return
 
-                        def buildNum = match[0][1]
+                        def buildNum = matcher.group(1)
+                        matcher = null
 
                         def instanceExists = sh(
                             returnStatus: true,
