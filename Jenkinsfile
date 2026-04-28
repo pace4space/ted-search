@@ -265,7 +265,9 @@ pipeline {
                     docker.image('python:3-slim').inside("-e HOME=/tmp") {
                         sh """
                             pip install --user requests -q
-                            TARGET_URL=http://${env.TEST_INSTANCE_IP} bash tests/run-tests.sh
+                            TARGET_URL=http://${env.TEST_INSTANCE_IP} \
+                            EXPECTED_BUILD_NUMBER=${env.BUILD_NUMBER} \
+                            python3 tests/test-remote.py
                         """
                     }
                 }
@@ -278,7 +280,7 @@ pipeline {
         stage('Archive Artifacts') {
             steps {
                 archiveArtifacts(
-                    artifacts: 'app/target/*.jar, tests/test-report.json, tests/integration-test.log',
+                    artifacts: 'app/target/*.jar, tests/test-report.json, tests/remote-test-report.json, tests/integration-test.log',
                     allowEmptyArchive: true
                 )
                 junit(

@@ -36,6 +36,33 @@ BASELINE_FILE=tests/baseline-cached.json python3 tests/cache-comparison.py
 
 When both `baseline-uncached.json` and `baseline-cached.json` exist, the script automatically prints a comparison summary with the percentage improvement.
 
+## Remote Validation Tests (`test-remote.py`)
+Separate from the integration tests above, `test-remote.py` runs only against a Terraform-provisioned EC2 environment during the `Remote Integration Tests` pipeline stage. While the integration tests validate that the **application code** works, the remote tests validate that the **deployment and infrastructure** are correct.
+
+```bash
+TARGET_URL=http://<ec2-ip> EXPECTED_BUILD_NUMBER=42 python3 tests/test-remote.py
+```
+
+### Deployment Verification
+Confirms that what was deployed is actually running and functional:
+- **Full stack health** — hits `/actuator/health` through nginx to confirm the entire container chain (nginx -> app -> memcached) is cooperating, not just that the app process started.
+- **Build version match** — queries `/actuator/info` and checks that the running build matches the `EXPECTED_BUILD_NUMBER` passed from the pipeline. Skips gracefully if the endpoint isn't exposed.
+- **End-to-end search** — performs a real search query through the proxy to prove the deployed app serves actual data, not just health checks.
+- **Cache layer** — hits `/api/summary` twice for the same talk to confirm memcached is in the loop and serving cached responses.
+
+### Infrastructure Validation
+Confirms the Terraform-provisioned infrastructure is configured as expected:
+- **Port 80 open** — verifies HTTP traffic can reach the instance.
+- **Port 22 closed** — verifies SSH is not publicly accessible (CI sets `allowed_ssh_cidrs = []`).
+- **Port 9191 closed** — verifies the Spring Boot app port is not directly exposed; traffic must go through nginx.
+- **Nginx serving traffic** — checks the `Server` response header to confirm requests go through the proxy, not directly to the app.
+- **Proxy forwarding** — validates that proxied requests return valid responses.
+- **Clean error handling** — hits a non-existent route and expects a proper 404/405 rather than a raw upstream error.
+- **Static content path** — confirms nginx handles `/static/` requests directly without returning a 502.
+
+### Output
+Generates `tests/remote-test-report.json` with per-test pass/fail/skip results. Tests that require unavailable information (e.g., `/actuator/info` not exposed) are marked as skipped rather than failed.
+
 ## Test Depth Decisions
 
 ### Health Checks — Shallow
@@ -65,10 +92,12 @@ No cleanup is needed because:
 ## File Structure
 ```
 tests/
-├── run-tests.sh                # Single entry point
+├── run-tests.sh                # Entry point for integration tests
 ├── test-integration.py         # Health, functional, and performance tests
+├── test-remote.py              # Deployment verification and infrastructure validation
 ├── cache-comparison.py         # Cache performance scenario
-├── test-report.json            # Generated: structured test results
+├── test-report.json            # Generated: integration test results
+├── remote-test-report.json     # Generated: remote validation results
 ├── baseline-uncached.json      # Generated: uncached performance baseline
 ├── baseline-cached.json        # Generated: cached performance results
 └── README.md                   # This file
