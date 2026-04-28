@@ -17,6 +17,7 @@ pipeline {
     environment {
         AWS_REGION  = 'ap-south-1'
         IMAGE_NAME  = 'ted-search-project'
+        PROXY_IMAGE_NAME = 'ted-search-proxy'
         ECR_REGISTRY = credentials('ecr-registry-url')
         TF_VAR_git_deploy_token = credentials('git_deploy_token')
         TF_VAR_git_deploy_value = credentials('git_deploy_value')
@@ -78,6 +79,7 @@ Orphaned environments: ${builds.length}
                                 REPORT_FILE=cleanup-report.txt \
                                 ECR_REGISTRY=${env.ECR_REGISTRY} \
                                 IMAGE_NAME=${env.IMAGE_NAME} \
+                                PROXY_IMAGE_NAME=${env.PROXY_IMAGE_NAME} \
                                 bash scripts/cleanup-environment.sh ${buildNum} ${params.DRY_RUN}
                             """
                         )
