@@ -8,7 +8,7 @@
 
 services:
   app:
-    image: ${ECR_REPO}:app
+    image: ${ECR_REPO}:${APP_TAG:-app}
     container_name: ted-app-${CONTAINER_SUFFIX:-default}
     networks:
       - ted-network
@@ -34,10 +34,10 @@ services:
     restart: always
 
   nginx:
-    image: ${ECR_REPO}:proxy
+    image: ${ECR_REPO}:${PROXY_TAG:-proxy}
     container_name: ted-proxy-${CONTAINER_SUFFIX:-default}
     ports:
-      - "80:80"
+      - "${HOST_PORT:-80}:80"
     networks:
       - ted-network
     depends_on:
