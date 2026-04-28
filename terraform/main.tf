@@ -52,10 +52,3 @@ module "ec2" {
   git_branch           = var.git_branch
   image_tag            = var.image_tag
 }
-
-module "cloudwatch" {
-  source = "./modules/cloudwatch"
-
-  name_suffix = var.name_suffix
-  environment = var.environment
-}

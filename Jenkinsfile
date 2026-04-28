@@ -36,10 +36,10 @@ pipeline {
                     env.BRANCH_SLUG    = env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9]', '-').toLowerCase()
                     env.GIT_COMMIT_MSG = sh(returnStdout: true, script: 'git log -1 --format=%B').trim()
 
-                    env.DEPLOY_TEST_ENV = (env.BRANCH_NAME == 'main' || env.GIT_COMMIT_MSG.contains('#test')) ? 'true' : 'false'
-
                     env.FEATURE_NAME = env.BRANCH_NAME.startsWith('feature/') ?
                         env.BRANCH_NAME.replaceFirst('feature/', '').replaceAll('[^a-zA-Z0-9]', '-').toLowerCase() : ''
+
+                    env.DEPLOY_TEST_ENV = (env.BRANCH_NAME == 'main' || (env.FEATURE_NAME && env.GIT_COMMIT_MSG.contains('#test'))) ? 'true' : 'false'
                 }
             }
             post {
