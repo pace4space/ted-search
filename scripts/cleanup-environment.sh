@@ -21,7 +21,7 @@ run() {
     fi
 }
 
-# ── Protected resources (Stage 0 shared infra) ────────────────
+# ── Explicitly Protected resources (Stage 0 shared infra) ────────────────
 PROTECTED_INSTANCE_IDS="i-0d28567d018e16d17"
 PROTECTED_S3_PREFIXES="terraform/itai/ terraform/shared/"
 
