@@ -1,0 +1,71 @@
+pipeline {
+    agent any
+
+    options {
+        timeout(time: 5, unit: 'MINUTES')
+    }
+
+    triggers {
+        cron('H/30 * * * *')
+    }
+
+    environment {
+        AWS_REGION = 'ap-south-1'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Discover Test Environments') {
+            steps {
+                script {
+                    env.REPORT = sh(
+                        returnStdout: true,
+                        script: 'bash scripts/find-test-environments.sh report'
+                    ).trim()
+
+                    echo env.REPORT
+
+                    writeFile file: 'monitor-report.txt', text: env.REPORT
+
+                    env.ENV_FOUND = env.REPORT.contains('ted-search-test-') ? 'true' : 'false'
+                    env.HAS_ORPHANS = env.REPORT.contains('ORPHANED') ? 'true' : 'false'
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts(artifacts: 'monitor-report.txt', allowEmptyArchive: true)
+        }
+        success {
+            script {
+                if (env.HAS_ORPHANS == 'true') {
+                    slackSend(
+                        color: "warning",
+                        message: "⚠️ *ted-search monitor*: Orphaned test environments detected\n${env.REPORT}",
+                        channel: "#jenkins-guy"
+                    )
+                } else if (env.ENV_FOUND == 'true') {
+                    slackSend(
+                        color: "good",
+                        message: "ℹ️ *ted-search monitor*: Active test environments (all within age limit)\n${env.REPORT}",
+                        channel: "#jenkins-guy"
+                    )
+                }
+            }
+        }
+        failure {
+            slackSend(
+                color: "danger",
+                message: "❌ *ted-search monitor*: Failed to check test environments (<${BUILD_URL}|View Build>)",
+                channel: "#jenkins-guy"
+            )
+        }
+    }
+}

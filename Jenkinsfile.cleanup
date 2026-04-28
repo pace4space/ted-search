@@ -1,0 +1,177 @@
+pipeline {
+    agent any
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    triggers {
+        cron('H * * * *')
+    }
+
+    parameters {
+        booleanParam(name: 'DRY_RUN', defaultValue: false, description: 'Log actions without actually destroying resources')
+    }
+
+    environment {
+        AWS_REGION  = 'ap-south-1'
+        IMAGE_NAME  = 'ted-search-project'
+        ECR_REGISTRY = credentials('ecr-registry-url')
+        TF_VAR_git_deploy_token = credentials('git_deploy_token')
+        TF_VAR_git_deploy_value = credentials('git_deploy_value')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Discover Orphans') {
+            steps {
+                script {
+                    def orphanOutput = sh(
+                        returnStdout: true,
+                        script: 'bash scripts/find-test-environments.sh orphans 60'
+                    ).trim()
+
+                    if (orphanOutput) {
+                        env.ORPHAN_BUILDS = orphanOutput
+                        env.ORPHAN_COUNT = orphanOutput.split('\n').length.toString()
+                        echo "Found ${env.ORPHAN_COUNT} orphaned environment(s): ${env.ORPHAN_BUILDS}"
+                    } else {
+                        env.ORPHAN_BUILDS = ''
+                        env.ORPHAN_COUNT = '0'
+                        echo "No orphaned environments found"
+                    }
+                }
+            }
+        }
+
+        stage('Cleanup Environments') {
+            when {
+                expression { env.ORPHAN_COUNT != '0' }
+            }
+            steps {
+                script {
+                    def builds = env.ORPHAN_BUILDS.split('\n')
+                    def results = []
+
+                    writeFile file: 'cleanup-report.txt', text: """\
+Cleanup Report
+Time: ${new Date().format('yyyy-MM-dd HH:mm:ss UTC')}
+DRY_RUN: ${params.DRY_RUN}
+Orphaned environments: ${builds.length}
+============================================
+"""
+
+                    builds.each { buildNum ->
+                        buildNum = buildNum.trim()
+                        if (!buildNum) return
+
+                        echo "--- Cleaning up build #${buildNum} ---"
+                        def exitCode = sh(
+                            returnStatus: true,
+                            script: """
+                                REPORT_FILE=cleanup-report.txt \
+                                ECR_REGISTRY=${env.ECR_REGISTRY} \
+                                IMAGE_NAME=${env.IMAGE_NAME} \
+                                bash scripts/cleanup-environment.sh ${buildNum} ${params.DRY_RUN}
+                            """
+                        )
+
+                        results.add([build: buildNum, success: exitCode == 0])
+                    }
+
+                    def succeeded = results.count { it.success }
+                    def failed = results.count { !it.success }
+                    def summary = "\nSummary: ${succeeded} succeeded, ${failed} failed out of ${results.size()} total"
+
+                    sh "echo '${summary}' >> cleanup-report.txt"
+                    echo summary
+
+                    env.CLEANUP_SUMMARY = summary
+                    env.CLEANUP_FAILED = failed.toString()
+                }
+            }
+        }
+
+        stage('Cleanup Stale State Files') {
+            when {
+                expression { env.ORPHAN_COUNT != '0' && !params.DRY_RUN }
+            }
+            steps {
+                script {
+                    def stateFiles = sh(
+                        returnStdout: true,
+                        script: '''
+                            aws s3 ls s3://itai-guy-ted-search-bucket/terraform/ci/ \
+                                --region $AWS_REGION --recursive 2>/dev/null \
+                                | grep terraform.tfstate \
+                                | awk '{print $4}' || true
+                        '''
+                    ).trim()
+
+                    if (!stateFiles) {
+                        echo "No state files found"
+                        return
+                    }
+
+                    stateFiles.split('\n').each { stateFile ->
+                        stateFile = stateFile.trim()
+                        if (!stateFile) return
+
+                        def match = (stateFile =~ /ted-search-(\d+)/)
+                        if (!match) return
+
+                        def buildNum = match[0][1]
+
+                        def instanceExists = sh(
+                            returnStatus: true,
+                            script: """
+                                aws ec2 describe-instances \
+                                    --region ${env.AWS_REGION} \
+                                    --filters "Name=tag:Name,Values=ted-search-test-${buildNum}" \
+                                              "Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
+                                    --query 'Reservations[].Instances[].InstanceId' \
+                                    --output text 2>/dev/null | grep -q 'i-'
+                            """
+                        )
+
+                        if (instanceExists != 0) {
+                            echo "Stale state file: ${stateFile} (no matching EC2 instance) — deleting"
+                            sh "aws s3 rm s3://itai-guy-ted-search-bucket/${stateFile} --region ${env.AWS_REGION} || true"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts(artifacts: 'cleanup-report.txt', allowEmptyArchive: true)
+            cleanWs()
+        }
+        success {
+            script {
+                if (env.ORPHAN_COUNT != '0') {
+                    def color = env.CLEANUP_FAILED == '0' ? 'good' : 'warning'
+                    slackSend(
+                        color: color,
+                        message: "🧹 *ted-search cleanup*: Processed ${env.ORPHAN_COUNT} orphaned environment(s)${env.CLEANUP_SUMMARY ?: ''}\nDRY_RUN: ${params.DRY_RUN}\n(<${BUILD_URL}|View Report>)",
+                        channel: "#jenkins-guy"
+                    )
+                }
+            }
+        }
+        failure {
+            slackSend(
+                color: "danger",
+                message: "❌ *ted-search cleanup*: Job failed — manual intervention may be needed\n(<${BUILD_URL}|View Build>)",
+                channel: "#jenkins-guy"
+            )
+        }
+    }
+}
