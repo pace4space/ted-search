@@ -78,17 +78,7 @@ if [ "$MODE" = "report" ]; then
     report_header
 fi
 
-echo "$INSTANCES_JSON" | python3 -c "
-import sys, json
-instances = json.load(sys.stdin)
-for inst in instances:
-    name = inst.get('Name') or 'N/A'
-    iid = inst.get('InstanceId') or 'N/A'
-    launch = inst.get('LaunchTime') or ''
-    state = inst.get('State') or 'N/A'
-    ip = inst.get('PublicIp') or ''
-    print(f'{name}|{iid}|{state}|{launch}|{ip}')
-" | while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
+while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
 
     if echo "$PROTECTED_INSTANCE_IDS" | grep -qw "$INSTANCE_ID"; then
         if [ "$MODE" = "report" ]; then
@@ -130,7 +120,17 @@ for inst in instances:
             fi
             ;;
     esac
-done
+done < <(echo "$INSTANCES_JSON" | python3 -c "
+import sys, json
+instances = json.load(sys.stdin)
+for inst in instances:
+    name = inst.get('Name') or 'N/A'
+    iid = inst.get('InstanceId') or 'N/A'
+    launch = inst.get('LaunchTime') or ''
+    state = inst.get('State') or 'N/A'
+    ip = inst.get('PublicIp') or ''
+    print(f'{name}|{iid}|{state}|{launch}|{ip}')
+")
 
 if [ "$MODE" = "report" ]; then
     echo

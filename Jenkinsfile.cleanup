@@ -88,7 +88,7 @@ Orphaned environments: ${builds.length}
                     def failed = results.count { !it.success }
                     def summary = "\nSummary: ${succeeded} succeeded, ${failed} failed out of ${results.size()} total"
 
-                    sh "echo '${summary}' >> cleanup-report.txt"
+                    sh "cat <<'SUMMARY_EOF' >> cleanup-report.txt\n${summary}\nSUMMARY_EOF"
                     echo summary
 
                     env.CLEANUP_SUMMARY = summary
