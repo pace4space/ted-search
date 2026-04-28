@@ -39,7 +39,12 @@ variable "region" {
 }
 
 variable "ecr_repo_url" {
-  description = "Full ECR repository URL (without tag)"
+  description = "Full ECR repository URL for the app image (without tag)"
+  type        = string
+}
+
+variable "proxy_ecr_repo_url" {
+  description = "Full ECR repository URL for the proxy image (without tag)"
   type        = string
 }
 
