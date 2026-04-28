@@ -5,6 +5,8 @@ AWS_REGION="${AWS_REGION:-ap-south-1}"
 MODE="${1:-report}"
 MAX_AGE_MINUTES="${2:-60}"
 
+PROTECTED_INSTANCE_IDS="i-0d28567d018e16d17"
+
 INSTANCES_JSON=$(aws ec2 describe-instances \
     --region "$AWS_REGION" \
     --filters \
@@ -87,6 +89,13 @@ for inst in instances:
     ip = inst.get('PublicIp') or ''
     print(f'{name}|{iid}|{state}|{launch}|{ip}')
 " | while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
+
+    if echo "$PROTECTED_INSTANCE_IDS" | grep -qw "$INSTANCE_ID"; then
+        if [ "$MODE" = "report" ]; then
+            echo "PROTECTED (Stage 0 infra): $NAME ($INSTANCE_ID) — skipped"
+        fi
+        continue
+    fi
 
     if ! echo "$NAME" | grep -qE '^ted-search-test-[0-9]+$'; then
         if [ "$MODE" = "report" ]; then

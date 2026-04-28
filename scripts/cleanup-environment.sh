@@ -21,6 +21,23 @@ run() {
     fi
 }
 
+# ── Protected resources (Stage 0 shared infra) ────────────────
+PROTECTED_INSTANCE_IDS="i-0d28567d018e16d17"
+PROTECTED_S3_PREFIXES="terraform/itai/ terraform/shared/"
+
+is_protected_instance() {
+    echo "$PROTECTED_INSTANCE_IDS" | grep -qw "$1"
+}
+
+is_protected_state_key() {
+    for prefix in $PROTECTED_S3_PREFIXES; do
+        if [[ "$1" == *"$prefix"* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # ── Safety checks ──────────────────────────────────────────────
 if ! [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
     log "ERROR: Build number must be a positive integer, got: $BUILD_NUM"
@@ -29,6 +46,11 @@ fi
 
 if [[ "$STATE_KEY" != *"/ci/"* ]]; then
     log "ERROR: State key does not contain /ci/ — refusing to proceed"
+    exit 1
+fi
+
+if is_protected_state_key "$STATE_KEY"; then
+    log "ERROR: State key matches a protected prefix — refusing to proceed"
     exit 1
 fi
 
@@ -113,6 +135,10 @@ aws_cli_cleanup() {
         --output text 2>/dev/null || echo "")
 
     if [ -n "$instance_id" ] && [ "$instance_id" != "None" ]; then
+        if is_protected_instance "$instance_id"; then
+            log "REFUSED: $instance_id is a protected instance (Stage 0 infra) — skipping entirely"
+            return 1
+        fi
         log "Terminating EC2 instance: $instance_id"
         run aws ec2 terminate-instances --instance-ids "$instance_id" --region "$AWS_REGION" >/dev/null 2>&1 || true
         if [ "$DRY_RUN" != "true" ]; then
