@@ -302,16 +302,16 @@ pipeline {
     post {
         always {
             script {
-                // if (env.DEPLOY_TEST_ENV == 'true') {
-                //     def stateKey = "terraform/ci/ted-search-${env.BUILD_NUMBER}/terraform.tfstate"
-                //     sh """
-                //         cd terraform && \
-                //         terraform init -reconfigure \
-                //             -backend-config="key=${stateKey}" && \
-                //         terraform destroy -auto-approve \
-                //             -var-file="ci-${env.BUILD_NUMBER}.tfvars" || true
-                //     """
-                // }
+                if (env.DEPLOY_TEST_ENV == 'true') {
+                    def stateKey = "terraform/ci/ted-search-${env.BUILD_NUMBER}/terraform.tfstate"
+                    sh """
+                        cd terraform && \
+                        terraform init -reconfigure \
+                            -backend-config="key=${stateKey}" && \
+                        terraform destroy -auto-approve \
+                            -var-file="ci-${env.BUILD_NUMBER}.tfvars" || true
+                    """
+                }
 
                 def project = env.COMPOSE_PROJECT ?: "ted-ci-${env.BUILD_NUMBER}"
                 sh "ECR_REPO=${env.IMAGE_NAME} PROXY_REPO=${env.PROXY_IMAGE_NAME} APP_TAG=build-${env.BUILD_NUMBER} PROXY_TAG=proxy-${env.BUILD_NUMBER} HOST_PORT=${env.HOST_PORT} docker compose -f docker-compose.yaml -p ${project} down -v || true"
