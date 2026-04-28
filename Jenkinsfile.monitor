@@ -23,15 +23,8 @@ pipeline {
         stage('Debug AWS') {
             steps {
                 sh '''
-                    echo "=== All 4 filters (exact script filters) ==="
-                    aws ec2 describe-instances --region ap-south-1 \
-                        --filters \
-                            "Name=tag:Project,Values=ted-search" \
-                            "Name=tag:Environment,Values=test" \
-                            "Name=tag:ManagedBy,Values=terraform" \
-                            "Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
-                        --query "Reservations[].Instances[].{Id:InstanceId,State:State.Name,Tags:Tags}" \
-                        --output json || echo "FAILED"
+                    echo "=== Script with bash -x ==="
+                    bash -x scripts/find-test-environments.sh report 2>&1 || true
                 '''
             }
         }
