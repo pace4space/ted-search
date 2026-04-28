@@ -61,7 +61,7 @@ pipeline {
 
                     writeFile file: 'cleanup-report.txt', text: """\
 Cleanup Report
-Time: ${new Date().format('yyyy-MM-dd HH:mm:ss UTC')}
+Time: ${new Date().format('yyyy-MM-dd HH:mm:ss', TimeZone.getTimeZone('UTC'))} UTC
 DRY_RUN: ${params.DRY_RUN}
 Orphaned environments: ${builds.length}
 ============================================
