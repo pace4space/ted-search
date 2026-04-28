@@ -7,6 +7,9 @@ MAX_AGE_MINUTES="${2:-60}"
 
 PROTECTED_INSTANCE_IDS="i-0d28567d018e16d17"
 
+echo "AWS caller identity:" >&2
+aws sts get-caller-identity --region "$AWS_REGION" >&2 || echo "WARNING: cannot determine AWS identity" >&2
+
 INSTANCES_JSON=$(aws ec2 describe-instances \
     --region "$AWS_REGION" \
     --filters \
@@ -21,7 +24,7 @@ INSTANCES_JSON=$(aws ec2 describe-instances \
         State: State.Name,
         PublicIp: PublicIpAddress
     }' \
-    --output json 2>/dev/null || echo "[]")
+    --output json 2>&1 || echo "[]")
 
 NOW_EPOCH=$(date +%s)
 ENV_COUNT=0
