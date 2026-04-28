@@ -26,6 +26,7 @@ aws ecr get-login-password --region ${region} \
 
 # ── Pull images and start the stack ─────────────────────────────
 export ECR_REPO=${ecr_repo_url}
+export BUILD_NUMBER=${image_tag}
 %{ if image_tag != "" }
 docker pull $ECR_REPO:app-${image_tag}
 docker tag  $ECR_REPO:app-${image_tag} $ECR_REPO:app
