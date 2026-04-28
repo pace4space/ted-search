@@ -7,21 +7,15 @@ MAX_AGE_MINUTES="${2:-60}"
 
 PROTECTED_INSTANCE_IDS="i-0d28567d018e16d17"
 
-INSTANCES_JSON=$(aws ec2 describe-instances \
+INSTANCES_TEXT=$(aws ec2 describe-instances \
     --region "$AWS_REGION" \
     --filters \
         "Name=tag:Project,Values=ted-search" \
         "Name=tag:Environment,Values=test" \
         "Name=tag:ManagedBy,Values=terraform" \
         "Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
-    --query 'Reservations[].Instances[].{
-        InstanceId: InstanceId,
-        Name: Tags[?Key==`Name`]|[0].Value,
-        LaunchTime: LaunchTime,
-        State: State.Name,
-        PublicIp: PublicIpAddress
-    }' \
-    --output json 2>/dev/null || echo "[]")
+    --query 'Reservations[].Instances[].[Tags[?Key==`Name`]|[0].Value, InstanceId, State.Name, LaunchTime, PublicIpAddress]' \
+    --output text 2>/dev/null || true)
 
 NOW_EPOCH=$(date +%s)
 ENV_COUNT=0
@@ -65,9 +59,7 @@ if [ "$MODE" = "report" ]; then
     echo
 fi
 
-INSTANCE_COUNT=$(echo "$INSTANCES_JSON" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))" 2>/dev/null || echo "0")
-
-if [ "$INSTANCE_COUNT" -eq 0 ]; then
+if [ -z "$INSTANCES_TEXT" ]; then
     if [ "$MODE" = "report" ]; then
         echo "No active test environments found."
     fi
@@ -78,7 +70,8 @@ if [ "$MODE" = "report" ]; then
     report_header
 fi
 
-while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
+while IFS=$'\t' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
+    [ -z "$NAME" ] && continue
 
     if echo "$PROTECTED_INSTANCE_IDS" | grep -qw "$INSTANCE_ID"; then
         if [ "$MODE" = "report" ]; then
@@ -96,7 +89,7 @@ while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
 
     BUILD_NUM=$(echo "$NAME" | grep -oE '[0-9]+$')
 
-    if [ -z "$LAUNCH_TIME" ]; then
+    if [ -z "$LAUNCH_TIME" ] || [ "$LAUNCH_TIME" = "None" ]; then
         continue
     fi
 
@@ -111,7 +104,7 @@ while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
 
     case "$MODE" in
         report)
-            report_row "$NAME" "$INSTANCE_ID" "$STATE" "$AGE_MINUTES" "$PUBLIC_IP"
+            report_row "$NAME" "$INSTANCE_ID" "$STATE" "$AGE_MINUTES" "${PUBLIC_IP:-N/A}"
             ;;
         orphans)
             if [ "$AGE_MINUTES" -gt "$MAX_AGE_MINUTES" ]; then
@@ -120,17 +113,7 @@ while IFS='|' read -r NAME INSTANCE_ID STATE LAUNCH_TIME PUBLIC_IP; do
             fi
             ;;
     esac
-done < <(echo "$INSTANCES_JSON" | python3 -c "
-import sys, json
-instances = json.load(sys.stdin)
-for inst in instances:
-    name = inst.get('Name') or 'N/A'
-    iid = inst.get('InstanceId') or 'N/A'
-    launch = inst.get('LaunchTime') or ''
-    state = inst.get('State') or 'N/A'
-    ip = inst.get('PublicIp') or ''
-    print(f'{name}|{iid}|{state}|{launch}|{ip}')
-")
+done <<< "$INSTANCES_TEXT"
 
 if [ "$MODE" = "report" ]; then
     echo

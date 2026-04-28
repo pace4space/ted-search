@@ -11,11 +11,13 @@ pipeline {
 
     parameters {
         booleanParam(name: 'DRY_RUN', defaultValue: false, description: 'Log actions without actually destroying resources')
+        string(name: 'MAX_AGE_MINUTES', defaultValue: '60', description: 'Destroy environments older than this many minutes')
     }
 
     environment {
         AWS_REGION  = 'ap-south-1'
         IMAGE_NAME  = 'ted-search-project'
+        PROXY_IMAGE_NAME = 'ted-search-proxy'
         ECR_REGISTRY = credentials('ecr-registry-url')
         TF_VAR_git_deploy_token = credentials('git_deploy_token')
         TF_VAR_git_deploy_value = credentials('git_deploy_value')
@@ -33,7 +35,7 @@ pipeline {
                 script {
                     def orphanOutput = sh(
                         returnStdout: true,
-                        script: 'bash scripts/find-test-environments.sh orphans 60'
+                        script: "bash scripts/find-test-environments.sh orphans ${params.MAX_AGE_MINUTES}"
                     ).trim()
 
                     if (orphanOutput) {
@@ -60,7 +62,7 @@ pipeline {
 
                     writeFile file: 'cleanup-report.txt', text: """\
 Cleanup Report
-Time: ${new Date().format('yyyy-MM-dd HH:mm:ss UTC')}
+Time: ${new Date().format('yyyy-MM-dd HH:mm:ss', TimeZone.getTimeZone('UTC'))} UTC
 DRY_RUN: ${params.DRY_RUN}
 Orphaned environments: ${builds.length}
 ============================================
@@ -77,6 +79,7 @@ Orphaned environments: ${builds.length}
                                 REPORT_FILE=cleanup-report.txt \
                                 ECR_REGISTRY=${env.ECR_REGISTRY} \
                                 IMAGE_NAME=${env.IMAGE_NAME} \
+                                PROXY_IMAGE_NAME=${env.PROXY_IMAGE_NAME} \
                                 bash scripts/cleanup-environment.sh ${buildNum} ${params.DRY_RUN}
                             """
                         )
@@ -122,10 +125,11 @@ Orphaned environments: ${builds.length}
                         stateFile = stateFile.trim()
                         if (!stateFile) return
 
-                        def match = (stateFile =~ /ted-search-(\d+)/)
-                        if (!match) return
+                        def matcher = (stateFile =~ /ted-search-(\d+)/)
+                        if (!matcher.find()) return
 
-                        def buildNum = match[0][1]
+                        def buildNum = matcher.group(1)
+                        matcher = null
 
                         def instanceExists = sh(
                             returnStatus: true,
